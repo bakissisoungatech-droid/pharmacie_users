@@ -4,21 +4,30 @@ import axios from "axios";
 
 export default function RechercheInterStructures() {
   const [recherche, setRecherche] = useState("");
-  const [idStructure, setIdStructure] = useState(""); // Filtre id_structure
-  const [structures, setStructures] = useState([]);
+  const [ville, setVille] = useState(""); // Filtre par ville sélectionnée
+  const [villes, setVilles] = useState([]); // Villes uniques
   const [resultats, setResultats] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const API_BASE_URL = "https://pharmacie-production-9a16.up.railway.app/api";
 
-  // Récupération de la liste des structures au montage du composant
+  // Récupération des structures et extraction des villes uniques
   useEffect(() => {
     const fetchStructures = async () => {
       try {
         const response = await axios.get(`${API_BASE_URL}/recherche/structures`);
         if (Array.isArray(response.data)) {
-          setStructures(response.data);
+          // Extraire uniquement les villes uniques et éliminer les valeurs nulles
+          const uniqueVilles = [
+            ...new Set(
+              response.data
+                .map((s) => s.ville)
+                .filter((v) => v && v.trim() !== "")
+            ),
+          ].sort();
+
+          setVilles(uniqueVilles);
         }
       } catch (err) {
         console.error("Erreur lors de la récupération des structures:", err);
@@ -28,9 +37,9 @@ export default function RechercheInterStructures() {
     fetchStructures();
   }, []);
 
-  // Déclenchement de la recherche
+  // Déclenchement de la recherche lors du changement du texte ou de la ville
   useEffect(() => {
-    if (recherche.trim() === "" && !idStructure) {
+    if (recherche.trim() === "" && !ville) {
       setResultats([]);
       return;
     }
@@ -40,7 +49,7 @@ export default function RechercheInterStructures() {
     }, 400);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [recherche, idStructure]);
+  }, [recherche, ville]);
 
   const effectuerRecherche = async () => {
     if (recherche.trim() === "") return;
@@ -48,7 +57,9 @@ export default function RechercheInterStructures() {
     setError("");
     try {
       const response = await axios.get(
-        `${API_BASE_URL}/recherche/rechercher-produit?q=${encodeURIComponent(recherche)}&id_structure=${encodeURIComponent(idStructure)}`
+        `${API_BASE_URL}/recherche/rechercher-produit?q=${encodeURIComponent(
+          recherche
+        )}&ville=${encodeURIComponent(ville)}`
       );
       if (Array.isArray(response.data)) {
         setResultats(response.data);
@@ -115,7 +126,7 @@ export default function RechercheInterStructures() {
               <div className="card-body p-4">
                 <div className="row g-2">
                   
-                  {/* SELECTEUR DE STRUCTURE / VILLE */}
+                  {/* SELECTEUR DE VILLE */}
                   <div className="col-md-4">
                     <div className="input-group input-group-lg border rounded-3 overflow-hidden shadow-sm h-100">
                       <span className="input-group-text bg-white border-0 text-muted ps-3 pe-2">
@@ -123,13 +134,13 @@ export default function RechercheInterStructures() {
                       </span>
                       <select
                         className="form-select border-0 fs-6 bg-white shadow-none"
-                        value={idStructure}
-                        onChange={(e) => setIdStructure(e.target.value)}
+                        value={ville}
+                        onChange={(e) => setVille(e.target.value)}
                       >
-                        <option value="">Toutes les structures / villes</option>
-                        {structures.map((s) => (
-                          <option key={s.id_structure} value={s.id_structure}>
-                            {s.nom} {s.ville ? `(${s.ville})` : ''}
+                        <option value="">Toutes les villes</option>
+                        {villes.map((v, index) => (
+                          <option key={index} value={v}>
+                            {v}
                           </option>
                         ))}
                       </select>
@@ -249,7 +260,7 @@ export default function RechercheInterStructures() {
                   <div className="fs-1 mb-3">📦</div>
                   <h4 className="fw-bold text-dark mb-2">Aucune ressource disponible</h4>
                   <p className="text-muted mb-0">
-                    Ce produit est en rupture de stock globale ou n'est pas disponible pour la structure sélectionnée.
+                    Ce produit est en rupture de stock globale ou n'est pas disponible pour la ville sélectionnée.
                   </p>
                 </div>
               </div>
