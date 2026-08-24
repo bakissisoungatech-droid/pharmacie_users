@@ -4,12 +4,33 @@ import axios from "axios";
 
 export default function RechercheInterStructures() {
   const [recherche, setRecherche] = useState("");
+  const [idStructure, setIdStructure] = useState(""); // Filtre id_structure
+  const [structures, setStructures] = useState([]);
   const [resultats, setResultats] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const API_BASE_URL = "https://pharmacie-production-9a16.up.railway.app/api";
+
+  // Récupération de la liste des structures au montage du composant
   useEffect(() => {
-    if (recherche.trim() === "") {
+    const fetchStructures = async () => {
+      try {
+        const response = await axios.get(`${API_BASE_URL}/recherche/structures`);
+        if (Array.isArray(response.data)) {
+          setStructures(response.data);
+        }
+      } catch (err) {
+        console.error("Erreur lors de la récupération des structures:", err);
+      }
+    };
+
+    fetchStructures();
+  }, []);
+
+  // Déclenchement de la recherche
+  useEffect(() => {
+    if (recherche.trim() === "" && !idStructure) {
       setResultats([]);
       return;
     }
@@ -19,13 +40,16 @@ export default function RechercheInterStructures() {
     }, 400);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [recherche]);
+  }, [recherche, idStructure]);
 
   const effectuerRecherche = async () => {
+    if (recherche.trim() === "") return;
     setLoading(true);
     setError("");
     try {
-      const response = await axios.get(`https://pharmacie-production-9a16.up.railway.app/api/recherche/rechercher-produit?q=${encodeURIComponent(recherche)}`);
+      const response = await axios.get(
+        `${API_BASE_URL}/recherche/rechercher-produit?q=${encodeURIComponent(recherche)}&id_structure=${encodeURIComponent(idStructure)}`
+      );
       if (Array.isArray(response.data)) {
         setResultats(response.data);
       } else {
@@ -39,7 +63,6 @@ export default function RechercheInterStructures() {
     }
   };
 
-  // Styles sur mesure pour le rendu Corporate
   const styles = {
     heroSection: {
       backgroundImage: `linear-gradient(rgba(10, 37, 64, 0.85), rgba(10, 37, 64, 0.95)), url('https://images.unsplash.com/photo-1586015555751-63bb77f4322a?q=80&w=1920')`,
@@ -71,7 +94,7 @@ export default function RechercheInterStructures() {
 
   return (
     <div className="bg-light min-vh-100 pb-5">
-      {/* SECTION BANNIÈRE D'ACCUEIL (HERO) */}
+      {/* BANNIÈRE HERO */}
       <div style={styles.heroSection} className="text-center">
         <div className="container">
           <span className="badge bg-success mb-3 text-uppercase px-3 py-2 tracking-wider" style={{ letterSpacing: '1px' }}>
@@ -84,35 +107,62 @@ export default function RechercheInterStructures() {
         </div>
       </div>
 
-      {/* ZONE DE RECHERCHE PRINCIPALE */}
+      {/* FORMULAIRE DE RECHERCHE */}
       <div className="container">
         <div className="row justify-content-center">
-          <div className="col-lg-8">
+          <div className="col-lg-10">
             <div className="card border-0" style={styles.searchCard}>
               <div className="card-body p-4">
-                <div className="input-group input-group-lg border rounded-3 overflow-hidden shadow-sm">
-                  <span className="input-group-text bg-white border-0 text-muted px-4">
-                    {loading ? (
-                      <div className="spinner-border spinner-border-sm text-success" role="status"></div>
-                    ) : (
-                      <i className="fs-4 text-secondary">🔍</i>
-                    )}
-                  </span>
-                  <input
-                    type="text"
-                    className="form-control border-0 ps-0 py-3 fs-5 bg-white"
-                    placeholder="Entrez le nom d'un médicament, d'un lot ou d'une molécule..."
-                    style={{ focus: { boxShadow: 'none' } }}
-                    value={recherche}
-                    onChange={(e) => setRecherche(e.target.value)}
-                  />
+                <div className="row g-2">
+                  
+                  {/* SELECTEUR DE STRUCTURE / VILLE */}
+                  <div className="col-md-4">
+                    <div className="input-group input-group-lg border rounded-3 overflow-hidden shadow-sm h-100">
+                      <span className="input-group-text bg-white border-0 text-muted ps-3 pe-2">
+                        📍
+                      </span>
+                      <select
+                        className="form-select border-0 fs-6 bg-white shadow-none"
+                        value={idStructure}
+                        onChange={(e) => setIdStructure(e.target.value)}
+                      >
+                        <option value="">Toutes les structures / villes</option>
+                        {structures.map((s) => (
+                          <option key={s.id_structure} value={s.id_structure}>
+                            {s.nom} {s.ville ? `(${s.ville})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* INPUT TEXTE DE RECHERCHE */}
+                  <div className="col-md-8">
+                    <div className="input-group input-group-lg border rounded-3 overflow-hidden shadow-sm">
+                      <span className="input-group-text bg-white border-0 text-muted px-3">
+                        {loading ? (
+                          <div className="spinner-border spinner-border-sm text-success" role="status"></div>
+                        ) : (
+                          <i className="fs-5 text-secondary">🔍</i>
+                        )}
+                      </span>
+                      <input
+                        type="text"
+                        className="form-control border-0 ps-0 py-3 fs-6 bg-white shadow-none"
+                        placeholder="Entrez le nom d'un médicament, d'un lot ou d'une molécule..."
+                        value={recherche}
+                        onChange={(e) => setRecherche(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* MESSAGES D'ERREURS */}
+        {/* ERREURS */}
         {error && (
           <div className="row justify-content-center mt-4">
             <div className="col-lg-8 alert alert-danger border-0 shadow-sm d-flex align-items-center">
@@ -121,7 +171,7 @@ export default function RechercheInterStructures() {
           </div>
         )}
 
-        {/* AFFICHAGE DES RÉSULTATS */}
+        {/* RÉSULTATS */}
         <div className="mt-5">
           {resultats.length > 0 ? (
             <>
@@ -140,12 +190,13 @@ export default function RechercheInterStructures() {
                             🏢
                           </div>
                           <div>
-                            <h5 className="fw-bold text-dark mb-0 fs-6">{item.nom_structure || "Pharmacie Centrale"}</h5>
-                            <span className="text-uppercase tracking-wider text-muted" style={{ fontSize: '10px', fontWeight: '700' }}>Établissement Agréé</span>
+                            <h5 className="fw-bold text-dark mb-0 fs-6">{item.nom_structure || "Pharmacie"}</h5>
+                            <span className="text-uppercase tracking-wider text-muted" style={{ fontSize: '10px', fontWeight: '700' }}>
+                              {item.ville_structure || "Établissement Agréé"}
+                            </span>
                           </div>
                         </div>
                         
-                        {/* Coordonnées */}
                         <div className="ps-5 pt-1 small text-muted">
                           {item.adresse_structure && <div className="mb-1">📍 {item.adresse_structure}</div>}
                           {item.telephone_structure && <div>📞 {item.telephone_structure}</div>}
@@ -155,7 +206,6 @@ export default function RechercheInterStructures() {
                       <div className="card-body px-4 py-3">
                         <hr className="text-muted opacity-25 my-3" />
                         
-                        {/* Produit & Prix */}
                         <div className="d-flex justify-content-between align-items-center mb-3">
                           <span className="fw-bold text-dark fs-5">{item.nom_produit}</span>
                           <span className="badge bg-dark text-white px-3 py-2 rounded-pill fs-6 fw-bold">
@@ -163,13 +213,11 @@ export default function RechercheInterStructures() {
                           </span>
                         </div>
 
-                        {/* Stock Global */}
                         <div className="p-3 rounded-3 mb-3 d-flex justify-content-between align-items-center" style={styles.badgeStock}>
                           <span className="small text-uppercase tracking-wide fw-bold">Stock Disponible</span>
                           <span className="fs-5 fw-bold">{item.stock_total || 0} U</span>
                         </div>
 
-                        {/* Gestion des lots */}
                         <div className="mt-2">
                           <p className="text-uppercase tracking-wider text-muted fw-bold mb-2" style={{ fontSize: '11px' }}>Lots Traçables en Rayon</p>
                           <div className="bg-light rounded-3 p-2">
@@ -201,7 +249,7 @@ export default function RechercheInterStructures() {
                   <div className="fs-1 mb-3">📦</div>
                   <h4 className="fw-bold text-dark mb-2">Aucune ressource disponible</h4>
                   <p className="text-muted mb-0">
-                    Ce produit est en rupture de stock globale ou a atteint sa date de péremption dans l'intégralité des filiales du réseau.
+                    Ce produit est en rupture de stock globale ou n'est pas disponible pour la structure sélectionnée.
                   </p>
                 </div>
               </div>
